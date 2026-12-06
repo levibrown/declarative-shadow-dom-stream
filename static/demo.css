@@ -1,0 +1,120 @@
+/* Styles for the example pages. The custom properties here inherit into every
+   card's shadow root; the rest only reaches light-DOM content. */
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eef1f6, #0f1629);
+  --surface: light-dark(#ffffff, #182240);
+  --ink: light-dark(#16203a, #e8ecf5);
+  --muted: light-dark(#5b6478, #9aa5bd);
+  --line: light-dark(#d5dae4, #2b3759);
+  --patch: light-dark(#d6336c, #ff7da8);
+}
+
+body {
+  margin: 0;
+  padding: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 0.94rem/1.5 Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 10px;
+}
+
+[data-scenario='dashboard'] main {
+  grid-template-columns: 1fr 1fr;
+}
+
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul {
+  padding-left: 1.1em;
+}
+
+.pending {
+  padding: 2px 6px;
+}
+
+.figure {
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviews {
+  padding: 0;
+  list-style: none;
+}
+
+.reviews li + li {
+  margin-top: 8px;
+}
+
+.reviews span {
+  color: var(--muted);
+}
+
+/* Progress list: a rail with a dot per step and an open ring at the end. */
+.steps {
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  position: relative;
+  padding: 0 0 10px 20px;
+  border-left: 2px solid var(--line);
+  margin-left: 5px;
+}
+
+.steps li::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.steps .tail {
+  padding-bottom: 0;
+  height: 12px;
+  border-left-color: transparent;
+}
+
+.steps .tail::before {
+  background: var(--surface);
+  border-color: var(--muted);
+}
+
+/* Content that has just arrived is marked briefly, so the eye can find it.
+   Anything that is not a placeholder gets this once, when it is inserted. */
+main > * > :not(template, .pending),
+.steps li:not(.tail) {
+  animation: arrive 1.4s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    box-shadow: -3px 0 0 var(--patch);
+    background: color-mix(in srgb, var(--patch) 14%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main > * > :not(template, .pending),
+  .steps li:not(.tail) {
+    animation: none;
+  }
+}

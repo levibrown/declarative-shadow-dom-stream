@@ -1,0 +1,534 @@
+/* Styles for the lab page. */
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eef1f6, #0f1629);
+  --surface: light-dark(#ffffff, #182240);
+  --ink: light-dark(#16203a, #e8ecf5);
+  --muted: light-dark(#5b6478, #9aa5bd);
+  --line: light-dark(#d5dae4, #2b3759);
+  --wire: light-dark(#2b59e0, #7fa2ff);
+  --patch: light-dark(#d6336c, #ff7da8);
+  --yes: light-dark(#1b7f54, #5fd3a0);
+  --no: light-dark(#b3261e, #ff8a80);
+  --sans: Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0 clamp(16px, 4vw, 48px) 64px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.06rem/1.6 var(--sans);
+}
+
+.intro,
+.bench,
+.prose {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--wire);
+  outline-offset: 2px;
+}
+
+/* --- Intro --------------------------------------------------------------- */
+
+.intro {
+  padding: clamp(28px, 6vw, 72px) 0 28px;
+}
+
+.intro h1 {
+  margin: 0 0 16px;
+  max-width: 16ch;
+  font-size: clamp(2.2rem, 6vw, 4.2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.intro p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+
+/* --- Bench --------------------------------------------------------------- */
+
+.bench {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.bench h2 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.group button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 0.95rem;
+}
+
+.group button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.run {
+  margin-left: auto;
+  padding: 7px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  background: none;
+  font-size: 0.95rem;
+}
+
+.mode-notes p {
+  margin: 14px 0;
+  max-width: 78ch;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+iframe,
+.wire {
+  display: block;
+  width: 100%;
+  height: 470px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+/* The wire: one entry per network read, newest at the bottom. */
+.wire {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.wire li {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid var(--wire);
+}
+
+.wire li.is-patch {
+  border-left-color: var(--patch);
+}
+
+.wire li.empty {
+  border-left-color: transparent;
+  color: var(--muted);
+}
+
+.wire .meta {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 0.92rem;
+}
+
+.wire .at {
+  min-width: 4.2em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.wire .size {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wire summary {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.wire pre {
+  margin: 6px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* --- Timeline ------------------------------------------------------------ */
+
+.timeline {
+  margin-top: 20px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(8ch, 14ch) 1fr;
+  gap: 12px;
+  align-items: center;
+  min-height: 30px;
+  font-size: 0.92rem;
+}
+
+.row .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--paper);
+}
+
+/* The span during which the card is on screen. */
+.track .frame {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--wire) 26%, transparent);
+}
+
+/* On screen but still showing a placeholder. */
+.track .wait {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 7px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--muted) 0 2px,
+    transparent 2px 6px
+  );
+  opacity: 0.55;
+}
+
+.track .dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+}
+
+.track .dot.now {
+  background: var(--patch);
+}
+
+.track .dot.other {
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  scale: 0.72;
+}
+
+/* Bytes that arrive but are never shown. */
+.track .dot.lost {
+  border: 2px solid var(--no);
+  background: none;
+  border-radius: 2px;
+  scale: 0.72;
+  rotate: 45deg;
+}
+
+.axis .track {
+  height: 20px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.axis .tick {
+  position: absolute;
+  top: 2px;
+  translate: -50% 0;
+}
+
+.rows {
+  position: relative;
+}
+
+.playhead {
+  position: absolute;
+  inset-block: 0 20px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 10px;
+  border-radius: 50%;
+}
+
+.key:first-child {
+  margin-left: 0;
+}
+
+.key-now {
+  background: var(--patch);
+}
+
+.key-other {
+  border: 2px solid var(--ink);
+}
+
+.key-wait {
+  width: 22px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(-45deg, var(--muted) 0 2px, transparent 2px 6px);
+  opacity: 0.55;
+}
+
+.verdict {
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+
+/* --- Prose --------------------------------------------------------------- */
+
+.prose > section,
+footer.prose {
+  margin-top: clamp(40px, 7vw, 80px);
+}
+
+.prose h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  letter-spacing: -0.01em;
+}
+
+.prose h3 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.prose p,
+.prose dd {
+  max-width: 68ch;
+}
+
+.prose p {
+  margin: 0 0 14px;
+}
+
+.prose pre {
+  max-width: 78ch;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  line-height: 1.5;
+}
+
+/* The steps are a real sequence, so they are numbered. */
+.prose .steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.prose .steps > li {
+  position: relative;
+  padding: 0 0 12px 52px;
+  counter-increment: step;
+}
+
+.prose .steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -4px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  line-height: 34px;
+  text-align: center;
+}
+
+dl {
+  margin: 0;
+}
+
+dl > div {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  margin: 4px 0 0;
+}
+
+.link {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wire);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a {
+  color: var(--wire);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.96rem;
+}
+
+th,
+td {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+td {
+  font-variant-numeric: tabular-nums;
+}
+
+td.no {
+  color: var(--muted);
+}
+
+td.is-yes {
+  color: var(--yes);
+  font-weight: 700;
+}
+
+td.is-no {
+  color: var(--no);
+  font-weight: 700;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+footer.prose {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+@media (max-width: 860px) {
+  .panes {
+    grid-template-columns: 1fr;
+  }
+
+  iframe,
+  .wire {
+    height: 380px;
+  }
+
+  .run {
+    margin-left: 0;
+  }
+}
