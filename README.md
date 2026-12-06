@@ -158,7 +158,7 @@ The picker, the timeline and all four delivery modes are derived from that defin
 
 ## Requirements
 
-Deno 2. Developed against 2.4.2.
+Deno 2. Developed against 2.4.2 and re-tested on 2.9.8.
 
 ## Learn More
 
