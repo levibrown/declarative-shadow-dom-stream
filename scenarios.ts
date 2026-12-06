@@ -17,6 +17,15 @@
 export type Mode = 'patch' | 'polyfill' | 'unsupported' | 'inorder'
 export const modes: Mode[] = ['patch', 'polyfill', 'unsupported', 'inorder']
 
+export interface Options {
+  /** Simulate one data source failing, to show the error patch. */
+  fail: boolean
+  /** Hold each card's final height from the start, so arrivals do not shift the page. */
+  reserve: boolean
+}
+
+export const defaultOptions: Options = { fail: false, reserve: true }
+
 /** Sent with the shell and never changed. */
 interface StaticRegion {
   kind: 'static'
@@ -35,6 +44,10 @@ interface SlotRegion {
   source: string
   atMs: number
   html: string
+  /** Height to hold for the card before its content arrives. */
+  reserve: string
+  /** The slot that fails when the "fail" option is on. One per scenario. */
+  fails?: true
 }
 
 /** A list that grows: each item is appended when it happens. */
@@ -44,6 +57,8 @@ interface FeedRegion {
   title: string
   name: string
   initial: string
+  /** Height to hold for the card once every item has arrived. */
+  reserve: string
   items: { atMs: number; label: string; html: string }[]
 }
 
@@ -91,6 +106,7 @@ export const scenarios: Scenario[] = [
         tag: 'product-price',
         title: 'Price and stock',
         name: 'price',
+        reserve: '112px',
         source: 'pricing service',
         atMs: 1200,
         html: '<p class="figure">$389</p><p>In stock. Order by 3 pm for dispatch today.</p>',
@@ -100,6 +116,8 @@ export const scenarios: Scenario[] = [
         tag: 'product-reviews',
         title: 'Reviews',
         name: 'reviews',
+        reserve: '208px',
+        fails: true,
         source: 'reviews service',
         atMs: 5000,
         html: `<ul class="reviews">${
@@ -113,6 +131,7 @@ export const scenarios: Scenario[] = [
         tag: 'product-related',
         title: 'Often bought with',
         name: 'related',
+        reserve: '124px',
         source: 'recommendations',
         atMs: 2500,
         html: `<ul>${related.map((item) => html`<li>${item}</li>`).join('')}</ul>`,
@@ -129,6 +148,8 @@ export const scenarios: Scenario[] = [
         tag: 'kpi-revenue',
         title: 'Revenue today',
         name: 'revenue',
+        reserve: '112px',
+        fails: true,
         source: 'warehouse query',
         atMs: 4500,
         html: '<p class="figure">$48,210</p><p>Up 6% on last Tuesday</p>',
@@ -138,6 +159,7 @@ export const scenarios: Scenario[] = [
         tag: 'kpi-signups',
         title: 'New signups',
         name: 'signups',
+        reserve: '112px',
         source: 'accounts database',
         atMs: 800,
         html: '<p class="figure">312</p><p>41 from the spring campaign</p>',
@@ -147,6 +169,7 @@ export const scenarios: Scenario[] = [
         tag: 'kpi-errors',
         title: 'Error rate',
         name: 'errors',
+        reserve: '112px',
         source: 'log aggregation',
         atMs: 3000,
         html: '<p class="figure">0.42%</p><p>Within the 1% budget</p>',
@@ -156,6 +179,7 @@ export const scenarios: Scenario[] = [
         tag: 'kpi-latency',
         title: 'Slowest endpoint',
         name: 'latency',
+        reserve: '112px',
         source: 'metrics store',
         atMs: 1800,
         html: '<p class="figure">840 ms</p><p>/search at the 95th percentile</p>',
@@ -172,6 +196,7 @@ export const scenarios: Scenario[] = [
         tag: 'deploy-steps',
         title: 'Deploying release 214',
         name: 'steps',
+        reserve: '232px',
         initial: '<li>Queued</li>',
         items: [
           { atMs: 900, label: 'Building', html: '<li>Building image</li>' },
@@ -185,6 +210,8 @@ export const scenarios: Scenario[] = [
         tag: 'deploy-details',
         title: 'What is in this release',
         name: 'details',
+        reserve: '124px',
+        fails: true,
         source: 'source control',
         atMs: 1400,
         html: '<ul><li>Fix rounding on split payments</li><li>Faster search suggestions</li><li>Dependency updates</li></ul>',
@@ -222,15 +249,21 @@ const cardStyle = `
       @keyframes wait { to { background-position: -200% 0; } }
       @media (prefers-reduced-motion: reduce) { ::slotted(.pending) { animation: none; } }`
 
-const cardOpen = (r: Region) =>
-  `
+const cardOpen = (r: Region, options: Options) => {
+  // Reserving the final height up front is what keeps a late arrival from
+  // pushing the rest of the page down.
+  const reserve = options.reserve && r.kind !== 'static'
+    ? `\n      section { min-height: ${r.reserve}; }`
+    : ''
+  return `
   <${r.tag}>
     <template shadowrootmode="open">
-      <style>${cardStyle}
+      <style>${cardStyle}${reserve}
       </style>
       <section><h2>${escapeHtml(r.title)}</h2><slot></slot></section>
     </template>
     `
+}
 
 const cardClose = (r: Region) => `
   </${r.tag}>`
@@ -248,9 +281,34 @@ const marker = (kind: 'start' | 'marker', name: string, mode: Mode) =>
  * while the page is loading it holds back a patch that is the last element
  * parsed so far, in case that element is still incomplete.
  */
-const patch = (name: string, content: string) =>
+const patch = (name: string, content: string, announcement: string, mode: Mode) =>
   `
-<template for="${name}">${content}</template><template></template>`
+<template for="${name}">${content}</template>${announce(announcement, mode)}<template></template>`
+
+// A swapped placeholder is silent to a screen reader. The shell ends with a
+// visually hidden log, and every patch adds one short line to it through a
+// marker, so each arrival is announced without reading out the whole card.
+const statusName = 'status'
+
+const statusLog = (mode: Mode) =>
+  `
+  <p class="visually-hidden" role="log" aria-label="Loading updates">${marker('marker', statusName, mode)}<span></span></p>`
+
+const announce = (text: string, mode: Mode) =>
+  `<template for="${statusName}">${escapeHtml(text)} ${marker('marker', statusName, mode)}</template>`
+
+/**
+ * What a slot shows. Once the response has started the status is already 200,
+ * so a failed data source cannot turn into an error page: it gets its own
+ * message, sent as an ordinary patch, and the rest of the page carries on.
+ */
+const slotContent = (r: SlotRegion, options: Options) =>
+  options.fail && r.fails
+    ? `<p class="failed">Unavailable: the ${escapeHtml(r.source)} timed out. <a href="">Reload</a></p>`
+    : r.html
+
+const slotAnnouncement = (r: SlotRegion, options: Options) =>
+  options.fail && r.fails ? `${r.title} could not be loaded.` : `${r.title} loaded.`
 
 const pending = (r: SlotRegion) =>
   `<p class="pending">Waiting for ${escapeHtml(r.source)}...</p>`
@@ -296,7 +354,7 @@ interface Segment {
 }
 
 /** Out of order: everything structural up front, then patches as data arrives. */
-function patchSegments(s: Scenario, mode: Mode): Segment[] {
+function patchSegments(s: Scenario, mode: Mode, options: Options): Segment[] {
   const segments: Segment[] = [{ readyAtMs: 0, html: head(s, mode) }]
   const later: Segment[] = []
 
@@ -308,7 +366,12 @@ function patchSegments(s: Scenario, mode: Mode): Segment[] {
       // No <?end>: the range runs to the end of the card, so the patch
       // replaces everything after the marker.
       inner = marker('start', r.name, mode) + pending(r)
-      later.push({ readyAtMs: r.atMs, html: patch(r.name, r.html), row, label: r.title })
+      later.push({
+        readyAtMs: r.atMs,
+        html: patch(r.name, slotContent(r, options), slotAnnouncement(r, options), mode),
+        row,
+        label: r.title,
+      })
     } else {
       // The marker sits before a closing list item. Each patch puts its new
       // item where the marker was and leaves a fresh marker behind it.
@@ -316,13 +379,23 @@ function patchSegments(s: Scenario, mode: Mode): Segment[] {
       for (const item of r.items) {
         later.push({
           readyAtMs: item.atMs,
-          html: patch(r.name, item.html + marker('marker', r.name, mode)),
+          html: patch(
+            r.name,
+            item.html + marker('marker', r.name, mode),
+            `${r.title}: ${item.label}.`,
+            mode,
+          ),
           row,
           label: item.label,
         })
       }
     }
-    segments.push({ readyAtMs: 0, html: cardOpen(r) + inner + cardClose(r), row, frame: true })
+    segments.push({
+      readyAtMs: 0,
+      html: cardOpen(r, options) + inner + cardClose(r),
+      row,
+      frame: true,
+    })
   })
 
   later.sort((a, b) => a.readyAtMs - b.readyAtMs)
@@ -330,22 +403,22 @@ function patchSegments(s: Scenario, mode: Mode): Segment[] {
   // only applies its "is this element complete yet" check to patches there.
   return [
     ...segments,
-    { readyAtMs: 0, html: mainEnd },
+    { readyAtMs: 0, html: statusLog(mode) + mainEnd },
     ...later,
     { readyAtMs: 0, html: documentEnd },
   ]
 }
 
 /** In order: the same content with no markers, written strictly top to bottom. */
-function inOrderSegments(s: Scenario): Segment[] {
+function inOrderSegments(s: Scenario, options: Options): Segment[] {
   const segments: Segment[] = [{ readyAtMs: 0, html: head(s, 'inorder') }]
 
   s.regions.forEach((r, row) => {
-    segments.push({ readyAtMs: 0, html: cardOpen(r), row, frame: true })
+    segments.push({ readyAtMs: 0, html: cardOpen(r, options), row, frame: true })
     if (r.kind === 'static') {
       segments.push({ readyAtMs: 0, html: r.html })
     } else if (r.kind === 'slot') {
-      segments.push({ readyAtMs: r.atMs, html: r.html, row, label: r.title })
+      segments.push({ readyAtMs: r.atMs, html: slotContent(r, options), row, label: r.title })
     } else {
       segments.push({ readyAtMs: 0, html: `<ol class="steps">${r.initial}` })
       for (const item of r.items) {
@@ -377,8 +450,10 @@ export interface Chunk {
 }
 
 /** The chunks to write for a scenario in a mode, each with its send time. */
-export function plan(s: Scenario, mode: Mode): Chunk[] {
-  const timed = sendTimes(mode === 'inorder' ? inOrderSegments(s) : patchSegments(s, mode))
+export function plan(s: Scenario, mode: Mode, options: Options = defaultOptions): Chunk[] {
+  const timed = sendTimes(
+    mode === 'inorder' ? inOrderSegments(s, options) : patchSegments(s, mode, options),
+  )
   const chunks: Chunk[] = []
   for (const segment of timed) {
     const last = chunks.at(-1)
@@ -390,8 +465,8 @@ export function plan(s: Scenario, mode: Mode): Chunk[] {
 
 /** When each region's frame and content appear, under both strategies. */
 export function timeline(s: Scenario) {
-  const outOfOrder = sendTimes(patchSegments(s, 'patch')).filter((x) => x.row !== undefined)
-  const inOrder = sendTimes(inOrderSegments(s)).filter((x) => x.row !== undefined)
+  const outOfOrder = sendTimes(patchSegments(s, 'patch', defaultOptions)).filter((x) => x.row !== undefined)
+  const inOrder = sendTimes(inOrderSegments(s, defaultOptions)).filter((x) => x.row !== undefined)
 
   const rows = s.regions.map((r, row) => {
     const pick = (list: typeof outOfOrder, frame: boolean) =>

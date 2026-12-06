@@ -73,7 +73,11 @@ const handler = async (request: Request): Promise<Response> => {
 
     const requested = url.searchParams.get('mode') as Mode
     const mode = modes.includes(requested) ? requested : 'patch'
-    const body = ReadableStream.from(stream(plan(scenario, mode), `${scenario.id}/${mode}`))
+    const options = {
+      fail: url.searchParams.get('fail') === '1',
+      reserve: url.searchParams.get('reserve') !== '0',
+    }
+    const body = ReadableStream.from(stream(plan(scenario, mode, options), `${scenario.id}/${mode}`))
       .pipeThrough(new TextEncoderStream())
 
     return new Response(body, {

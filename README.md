@@ -46,7 +46,16 @@ The bench at the top of the page runs an example page in an iframe and shows, si
 
 The two simulated modes work because a browser without support parses `<?start name="x">` as the comment `<!--?start name="x"-->`. Sending that comment directly produces the same DOM in a browser that does have support, and native patching ignores it.
 
-Below the bench the page covers how the markup works, practical applications, a browser support table with a live check of the current browser, and what happens in each fallback case.
+### Options
+
+| Option | Default | What it shows |
+| --- | --- | --- |
+| Make one service fail | Off | One data source times out. Its card receives an error message as an ordinary patch and the rest of the page is unaffected |
+| Reserve space for content | On | Each card holds its final height from the start. Turn it off to see cards grow and push the page down |
+
+Where the browser supports it (Chromium), the bench also reports the layout shift measured while the example loaded.
+
+Below the bench the page covers how the markup works, practical applications, a browser support table with a live check of the current browser, what happens in each fallback case, and what patching does not solve.
 
 ## How It Works
 
@@ -98,7 +107,7 @@ A `<?marker>` is a single insertion point. A patch can leave a new marker with t
 Routes:
 
 - `/` is the lab.
-- `/demo/<id>?mode=<mode>` is one example page on its own. `<id>` is `product`, `dashboard` or `deploy`; `<mode>` is `patch`, `polyfill`, `unsupported` or `inorder`.
+- `/demo/<id>?mode=<mode>` is one example page on its own. `<id>` is `product`, `dashboard` or `deploy`; `<mode>` is `patch`, `polyfill`, `unsupported` or `inorder`. Add `fail=1` to make one data source fail and `reserve=0` to stop reserving space.
 - `/static/template-for-polyfill.forced.js` is the polyfill with its feature check removed, used by the `polyfill` mode.
 
 Watch any example arrive from the command line:
@@ -129,9 +138,19 @@ The demo uses only the first two. The lab page checks all five in the browser yo
 - **No Declarative Shadow DOM** (browsers from before early 2024): the shadow template stays inert, so the card frame and its styles are missing and content shows unstyled.
 - **Shadow roots inside a patch**: Chromium 156 attached a declarative shadow root that arrived inside a patch, but polyfill 0.1.1 dropped it. This demo keeps every shadow root in the shell.
 
+## Beyond Browser Support
+
+Patching moves markup into place and nothing more. The examples handle three of the gaps this leaves:
+
+- **Failure after the first byte.** The status and headers are already sent, so a failed data source cannot become an error page or a redirect. Each slot gets an error message as its patch instead. The failure here is simulated; a real server would race each fetch against a deadline.
+- **Layout shift.** Each card reserves its final height with a `min-height` in its shadow styles. The heights were measured at the lab's iframe width, so narrower screens still see some movement. With one service failing, the dashboard measured a shift of 0.008 because the error message wraps taller than the tile.
+- **Silent updates for screen readers.** The shell ends with a visually hidden `role="log"` element containing a `<?marker name="status">`. Every patch chunk adds one line to it, such as "Reviews loaded". This has not been tested with a screen reader.
+
+The lab page lists the rest without solving them: focus loss when a range is replaced, interactivity and form participation, updates after the response ends, buffering proxies, caching, tooling and test support, non-browser readers, and `<template for>` as an injection target.
+
 ## What Has Been Verified
 
-All four modes were run in Chromium 156, which supports `<template for>` natively. The polyfill was exercised there through the forced copy and comment markers. It has not been run in Firefox or Safari.
+All four modes, with and without each option, were run in Chromium 156, which supports `<template for>` natively. The polyfill was exercised there through the forced copy and comment markers. It has not been run in Firefox or Safari.
 
 ## Security Notes
 
@@ -147,10 +166,11 @@ Add a scenario to the `scenarios` array in `scenarios.ts`. Regions are listed in
 ```typescript
 { kind: 'static', tag: 'page-intro', title: 'Intro', html: '<p>Sent with the shell.</p>' }
 
-{ kind: 'slot', tag: 'page-stats', title: 'Stats', name: 'stats',
+{ kind: 'slot', tag: 'page-stats', title: 'Stats', name: 'stats', reserve: '110px',
   source: 'stats service', atMs: 2000, html: '<p>Replaces the placeholder once.</p>' }
 
-{ kind: 'feed', tag: 'page-log', title: 'Log', name: 'log', initial: '<li>Started</li>',
+{ kind: 'feed', tag: 'page-log', title: 'Log', name: 'log', reserve: '160px',
+  initial: '<li>Started</li>',
   items: [{ atMs: 1000, label: 'Step', html: '<li>Appended later</li>' }] }
 ```
 

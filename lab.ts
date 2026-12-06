@@ -116,6 +116,8 @@ export function renderLab(): string {
         `<button type="button" data-mode="${m.id}" aria-pressed="${i === 0}">${m.label}</button>`
       ).join('\n      ')}
     </div>
+    <label class="option"><input type="checkbox" id="opt-fail"> Make one service fail</label>
+    <label class="option"><input type="checkbox" id="opt-reserve" checked> Reserve space for content</label>
     <button type="button" class="run" id="run">Run again</button>
   </div>
 
@@ -133,6 +135,13 @@ export function renderLab(): string {
     <p data-mode-note="inorder" hidden>No patching. The server writes the
     document top to bottom, so each part waits for everything above it. Cards
     below a slow part do not exist yet.</p>
+    <p id="fail-note" hidden>One service is set to fail. The response has
+    already started with a 200 status, so the page cannot become an error
+    page: the server sends an error message as the patch for that one card,
+    and everything else arrives as normal.</p>
+    <p id="reserve-note" hidden>Space is not reserved. Each card starts at the
+    height of its placeholder and grows when its content arrives, pushing
+    everything below it down the page.</p>
   </div>
 
   <div class="panes">
@@ -157,6 +166,7 @@ export function renderLab(): string {
       <span class="key key-wait"></span> card on screen, still waiting
     </p>
     <p id="verdict" class="verdict"></p>
+    <p id="shift" class="shift"></p>
   </div>
 </section>
 
@@ -292,6 +302,90 @@ export function renderLab(): string {
       Chromium 156 attached a declarative shadow root that arrived inside a
       patch, but polyfill 0.1.1 dropped it when it copied the content
       across.</dd>
+    </div>
+  </dl>
+</section>
+
+<section>
+  <h2>What this does not solve</h2>
+  <p>Patching moves markup into place. Everything else a page needs is still
+  yours to handle. The first three are built into the examples; the rest are
+  things to plan for.</p>
+  <dl class="fallbacks">
+    <div>
+      <dt>A data source fails after the page has started</dt>
+      <dd>The status line and headers went out with the first chunk, so there
+      is no error page, redirect or new cookie to fall back on. Give every
+      section a deadline and send an error message as its patch. In a real
+      server that is a race between the fetch and a timer; here the failure
+      is simulated.
+      <button type="button" class="link" data-go-fail="1">Make one service fail</button></dd>
+    </div>
+    <div>
+      <dt>Late content pushes the page around</dt>
+      <dd>A placeholder is smaller than what replaces it. Reserve the final
+      height on the card so nothing below it moves. The examples do this by
+      default, with heights measured at this page's width; on a much narrower
+      screen the text wraps and some movement returns.
+      <button type="button" class="link" data-go-reserve="0">Run it without reserved space</button></dd>
+    </div>
+    <div>
+      <dt>A swapped placeholder is silent to screen readers</dt>
+      <dd>Each example ends with a visually hidden <code>role="log"</code>
+      element holding a marker. Every patch adds one short line to it, such as
+      "Reviews loaded", so arrivals are announced without reading out whole
+      cards. You can see these lines in the chunks on the right of the bench.
+      This has not been tested with a screen reader.</dd>
+    </div>
+    <div>
+      <dt>Focus</dt>
+      <dd>Replacing a range removes whatever was in it. Keep buttons and
+      links out of placeholders, or focus is lost when the content arrives.</dd>
+    </div>
+    <div>
+      <dt>Interactivity and state</dt>
+      <dd>This delivers markup, not behaviour. Click handlers, form state and
+      later updates still need a custom element class or a framework. Inputs
+      inside a shadow root are not submitted with a form outside it unless
+      script wires them up.</dd>
+    </div>
+    <div>
+      <dt>Anything after the response ends</dt>
+      <dd>One request, one response. Navigation is a full page load, and live
+      updates after the last chunk need a new request, server-sent events or
+      a socket.</dd>
+    </div>
+    <div>
+      <dt>Buffering between server and browser</dt>
+      <dd>A proxy, CDN, compression layer or serverless platform that holds
+      the response until it is complete turns this into a slow ordinary page.
+      Check with <code>curl -N</code> against the deployed address, not just
+      locally.</dd>
+    </div>
+    <div>
+      <dt>Caching</dt>
+      <dd>The response is one unit, so the shell and the fragments cannot be
+      cached separately by HTTP. Each visitor also holds a connection open
+      for as long as the slowest data source takes.</dd>
+    </div>
+    <div>
+      <dt>Tooling</dt>
+      <dd>JSX and most template languages have no way to write
+      <code>&lt;?start&gt;</code>. Formatters and validators may reject it,
+      and DOM libraries used in tests do not apply patches, so tests need a
+      real browser.</dd>
+    </div>
+    <div>
+      <dt>Readers that are not browsers</dt>
+      <dd>Crawlers, link previews and tools that fetch the HTML without
+      patching see the placeholders, with the real content in templates at
+      the end of the document.</dd>
+    </div>
+    <div>
+      <dt>Injection</dt>
+      <dd>If user-supplied HTML can contain a <code>&lt;template for&gt;</code>,
+      it can overwrite another part of the page by name. Escape or sanitize
+      it, and do not build marker names from user input.</dd>
     </div>
   </dl>
 </section>

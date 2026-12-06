@@ -2,13 +2,16 @@
 // without this script; it only switches between them and shows what arrived.
 
 const data = JSON.parse(document.getElementById('lab-data').textContent)
-const state = { scenario: data.scenarios[0].id, mode: 'patch' }
+const state = { scenario: data.scenarios[0].id, mode: 'patch', fail: false, reserve: true }
 
 const stage = document.getElementById('stage')
 const wire = document.getElementById('wire')
 const rows = document.getElementById('rows')
 const verdict = document.getElementById('verdict')
 const otherLabel = document.getElementById('other-label')
+const shift = document.getElementById('shift')
+const optFail = document.getElementById('opt-fail')
+const optReserve = document.getElementById('opt-reserve')
 
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
 const el = (tag, className, text) => {
@@ -23,7 +26,11 @@ const el = (tag, className, text) => {
 let request = null
 
 function describe(text, index) {
-  const names = [...text.matchAll(/<template for="([^"]+)"/g)].map((m) => m[1])
+  // Every patch chunk also carries a line for the screen-reader log; leave
+  // that out of the label.
+  const names = [...text.matchAll(/<template for="([^"]+)"/g)]
+    .map((m) => m[1])
+    .filter((name) => name !== 'status')
   let what
   if (index === 0) {
     what = state.mode === 'inorder' ? 'Start of the document' : 'Shell: every card, with placeholders'
@@ -176,7 +183,13 @@ function run() {
     note.hidden = note.dataset.modeNote !== state.mode
   }
 
-  const url = `/demo/${state.scenario}?mode=${state.mode}`
+  optFail.checked = state.fail
+  optReserve.checked = state.reserve
+  document.getElementById('fail-note').hidden = !state.fail
+  document.getElementById('reserve-note').hidden = state.reserve
+  shift.textContent = ''
+
+  const url = `/demo/${state.scenario}?mode=${state.mode}&fail=${state.fail ? 1 : 0}&reserve=${state.reserve ? 1 : 0}`
   stage.src = `${url}&run=${++runs}`
   readWire(url)
   drawTimeline()
@@ -185,19 +198,53 @@ function run() {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button')
   if (!button) return
-  const { scenario, mode, goScenario, goMode } = button.dataset
+  const { scenario, mode, goScenario, goMode, goFail, goReserve } = button.dataset
 
   if (scenario) state.scenario = scenario
   else if (mode) state.mode = mode
   else if (goScenario) Object.assign(state, { scenario: goScenario, mode: 'patch' })
   else if (goMode) state.mode = goMode
+  else if (goFail) Object.assign(state, { mode: 'patch', fail: true })
+  else if (goReserve) Object.assign(state, { mode: 'patch', reserve: false })
   else if (button.id !== 'run') return
 
-  if (goScenario || goMode) {
+  if (goScenario || goMode || goFail || goReserve) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     document.getElementById('bench').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
   }
   run()
+})
+
+optFail.addEventListener('change', () => {
+  state.fail = optFail.checked
+  run()
+})
+optReserve.addEventListener('change', () => {
+  state.reserve = optReserve.checked
+  run()
+})
+
+// --- Layout shift: how far content moved while the example loaded ----------
+
+// Chromium reports every unexpected movement as a layout-shift entry. Once the
+// example has finished loading, add them up: 0 means nothing jumped.
+stage.addEventListener('load', () => {
+  const Observer = stage.contentWindow?.PerformanceObserver
+  if (!Observer?.supportedEntryTypes?.includes('layout-shift')) {
+    shift.textContent = 'Layout shift is not measurable in this browser.'
+    return
+  }
+  const startedFor = runs
+  // The observer only calls back when there are entries, so start from "none".
+  shift.textContent = 'Layout shift while loading: none.'
+  new Observer((list, observer) => {
+    observer.disconnect()
+    if (startedFor !== runs) return
+    const total = list.getEntries().reduce((sum, entry) => sum + entry.value, 0)
+    if (total >= 0.0005) {
+      shift.textContent = `Layout shift while loading: ${total.toFixed(3)}. Scores above 0.1 are rated as needing improvement.`
+    }
+  }).observe({ type: 'layout-shift', buffered: true })
 })
 
 // --- Support: check this browser ------------------------------------------

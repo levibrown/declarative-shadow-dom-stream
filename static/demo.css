@@ -42,6 +42,26 @@ ul {
   padding: 2px 6px;
 }
 
+.failed {
+  padding: 2px 8px;
+  border-left: 3px solid var(--patch);
+  background: color-mix(in srgb, var(--patch) 10%, transparent);
+}
+
+.failed a {
+  color: inherit;
+}
+
+/* Present for screen readers, absent from the layout. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .figure {
   font-size: 1.7rem;
   font-weight: 600;
